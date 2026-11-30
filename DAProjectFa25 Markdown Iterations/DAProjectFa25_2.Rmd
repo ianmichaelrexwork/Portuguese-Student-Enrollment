@@ -1,0 +1,1325 @@
+---
+title: "STAT 53100 Data Analysis Project"
+author: "Ian Rex and Jayme Kersey"
+date: "10-26-2025"
+output:
+  word_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+a <- read.csv("Academic.csv")
+library(ggplot2)
+library(mice)
+library(forcats)
+library(dplyr)
+library(tidyverse)
+```
+
+## Section 3
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+NewAS <- fct_collapse(as.factor(a$Application.mode),
+"1" = c("1"),
+"2" = c("17"),
+"3" = c("18"),
+"4" = c("7","44","53"),
+"5" = c("39"),
+"6" = c("42","43","51","57"),
+"7" = c("2","5","10","15","16","26","27"))
+
+fct_count(NewAS); a$Application.mode<- NewAS
+a$Application.mode<-factor(a$Application.mode, levels = c("1","2","3","4","5","6","7"))
+
+NewPQ <- fct_collapse(as.factor(a$Previous.qualification),
+"1" = c("1"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","43"),
+"5" = c("6","39","42"),
+"6" = c("9","10","12","14","15","19"),
+"7" = c("38"))
+fct_count(NewPQ); a$Previous.qualification <- NewPQ
+
+NewMS <- fct_collapse(as.factor(a$Marital.status),
+"2" = c("2","5"),
+"4" = c("4","6"))
+fct_count(NewMS); a$Marital.status<-NewMS
+table(a$Marital.status,a$Target)
+
+NewMQ <- fct_collapse(as.factor(a$Mother.s.qualification),
+"1" = c("1"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","39","42"),
+"6" = c("9","10","12","14","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewMQ); a$Mother.s.qualification <- NewMQ
+
+NewFQ <- fct_collapse(as.factor(a$Father.s.qualification),
+"1" = c("1","20","25"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","31","33","39","42"),
+"6" = c("9","10","12","13","14","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewFQ); a$Father.s.qualification <- NewFQ
+
+NewMO <- fct_collapse(as.factor(a$Mother.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","123"),
+"4" = c("3","131","171"),
+"5" = c("4","125","141","143","144"),
+"6" = c("5"),
+"7" = c("6"),
+"8" = c("7","8","173","175"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10"),
+"11" = c("134","152","191","194"),
+"12" = c("122","132","151","153"))
+fct_count(NewMO); a$Mother.s.occupation <- NewMO
+
+NewFO <- fct_collapse(as.factor(a$Father.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","121","123"),
+"4" = c("3","131","171","174"),
+"5" = c("4","135","141","143","144"),
+"6" = c("5","154"),
+"7" = c("6","161","163"),
+"8" = c("7","8","172","175","181","182"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10","101","102","103"),
+"11" = c("112","114","124","134","152","183","194","195"),
+"12" = c("122","132","151","153"))
+fct_count(NewFO); a$Father.s.occupation <- NewFO
+
+```
+
+The majority of our data wrangling process entailed collapsing various multi-leveled categorical variables into broader categories with seven out of 36 potential explanatory variables undergoing significant reductions. This process differs from the report for which the dataset was initially purposed, posing inquiry regarding whether an improvement in predictions will occur as a result. Additionally, certain variables are adjusted to behave as integers, purposed for processes used in exploratory data analysis onward. The specifications of changes made to the dataset are made available through current and previous interim reports.
+
+## Section 4
+
+The purpose of this exploratory data analysis is to observe the potential relationships between our target variable outcomes, and the various explanatory variables present within the dataset. Such analysis will foster an enhanced understanding of the various variable relationships, and enable an improved understanding of which variables should be used for further analyses of post-secondary academic success factors. We chose to observe all variables in the set, given their usage in previous analyses to this one.
+
+### Displaced
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Displaced<-as.factor(a$Displaced)
+
+ggplot(a, aes(Displaced, fill = factor(Target))) +
+  labs(
+    x = "Displaced",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Displacement (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Displaced) %>%
+  group_by(Displaced) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Displaced), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Displaced",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Displacement (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+```
+
+From the population barplot, we observe roughly similar distributions in target responses for the displaced and not displaced groups, excluding the Graduate populaces. From not displaced to displaced groups, we observe a marginal decrease in dropouts, and a marginal increase in those enrolled. More substantially, however, we observe a significant increase in graduated students. Analyzing the single factor percentage barplot produces different observations, that while the enrolled proportions are roughly the same, the graduate percentages from not displaced to displaced increases by nearly as much as the dropout rate increases, roughly 10% from the table. This suggests a possible relationship between students living on and off campus and success rates, potentially implying that those living in an on-campus environment are more likely to succeed, or possibly that situational circumstances that lead an individual to continue living at home may incur association with the increased dropout rates. Perhaps a student living on-campus has comparatively improved access to success-fostering resources compared to those living away from campus.
+
+### Educational Special Needs
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Educational.special.needs<-as.factor(a$Educational.special.needs)
+
+ggplot(a, aes(Educational.special.needs, fill = factor(Target))) +
+labs(
+    x = "Special Needs",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Special Needs (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Educational.special.needs) %>%
+  group_by(Educational.special.needs) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Educational.special.needs), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Special Needs",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Special Needs (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+```
+
+A cursory glance at the population barplot suggests that the target rates of both typical and educational special needs populations are roughly similar, though it is difficult to compare given far greater numbers of non-special needs students. From the percentage plot, we observe similar results, though a marginal decrease in graduation, from nearly 50 to 45 percent from the table, occurs, with marginal increases in enrollment and dropout outputs observed. Though students enrolled in a special needs program receive assisting services, they are still marginally more susceptible to abandoning post-secondary education. Regarding the dataset at large, however, these differences may prove negligible in determining the outcome of our target variable.
+
+### Debtor
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Debtor<-as.factor(a$Debtor)
+
+ggplot(a, aes(Debtor, fill = factor(Target))) +
+  labs(
+    x = "Debtor",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Debt (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Debtor) %>%
+  group_by(Debtor) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Debtor), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Debtor",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Debt (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+```
+
+From the populations plot, we observe a significant difference between students with and without debt, where the separate proportions indicate that an individual is substantially more likely to drop out when indebted than when not. Observing this distribution from a percentile perspective confirms this, as the dropout rate in debt surpasses the graduate rate in both groups (just over 60% compared to a non-debtor rate between 50 and 55 percent, and a debtor rate of about 20%. The enrolled proportions being the smallest–at around 19% each–is logical, given that the data was collected across various years, where many would have long since graduated, or otherwise dropped out. Returning to the other rates, however, a cursory explanatory analysis strongly suggests that debt significantly influences outcomes within our target variable.
+
+### Up-to-Date Fees
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Tuition.fees.up.to.date<-as.factor(a$Tuition.fees.up.to.date)
+
+ggplot(a, aes(Tuition.fees.up.to.date, fill = factor(Target))) +
+  labs(
+    x = "Up-to-Date Fees",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Fee Status (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Tuition.fees.up.to.date) %>%
+  group_by(Tuition.fees.up.to.date) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Tuition.fees.up.to.date), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Up-to-Date Fees",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Fee Status (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+```
+
+Analyzing the plotted populations, we observe that university attendees with fees not up-to-date are substantially more likely to drop out than remain enrolled or graduate, especially when compared to the proportions corresponding to populations possessing up-to-date fee payments. Such revelations are exacerbated when observing distribution based on individual percentages, where the dropout outcome encompasses over 80% of data flagged as "No". Comparatively, those with fees paid are marginally more likely to drop out than to have still been enrolled–which is logical given established assessments regarding how data was obtained–and significantly more likely to have already graduated, at roughly 56% compared to approximately 25 and 19 percent for dropouts and enrolled students, respectively. Though a likely significant variable has been identified, and the low enrollment and high dropout rate make sense regarding defaulting payments, the circumstances where a graduated individual possesses non-updated fees appears odd, given that most accounts and certifications would be withheld prior to making up these payments, though it may be possible for financial errors, penalties, or fees to occur after a student manages to graduate.
+
+### Gender
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Gender<-as.factor(a$Gender)
+
+ggplot(a, aes(Gender, fill = factor(Target))) +
+  labs(
+    x = "Gender",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Gender (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("Female","Male"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Gender) %>%
+  group_by(Gender) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Gender), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Gender",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Gender (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Female","Male"))
+```
+
+The population-based barplot suggests that the institution from which data was collected is largely composed of women, where enrolled and graduate observations are substantially greater for females than males, at about 500 compared to just over 250, and roughly 1650 compared to just over 500, respectively. More importantly, percentages indicate that a male attendant of the given institution is considerably less likely to graduate or to have graduated than a corresponding female attendant, with roughly 20% differences, as per the table, in corresponding group population proportions from female to male dropouts and graduates. The variable produces results worthy of consideration in determining enrollment statuses, though questions may be drawn regarding the potential contexts explaining this distinction of graduate rates, cultural or otherwise.
+
+### Scholarship Holder
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Scholarship.holder<-as.factor(a$Scholarship.holder)
+
+ggplot(a, aes(Scholarship.holder, fill = factor(Target))) +
+  labs(
+    x = "Scholarship",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Scholarship (Populations)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Scholarship.holder) %>%
+  group_by(Scholarship.holder) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Scholarship.holder), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Scholarship",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Scholarship (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+```
+
+Conclusions derived from population and percentage barplots regarding whether scholarship recipience holds any distributive significance to university enrollment status convey an existing relationship, albeit one that is peculiar compared to prior summaries. Based on data-encompassed history, students attending the institution given without scholarship appear almost as likely to drop out as to graduate, with the dropout statistic being just under 40%, approximately as much as the graduation rate appears above 40%, with approximately 20% currently enrolled. Comparatively, an observably lesser population of college attendees receiving financial aid via scholarships have roughly equal chance–roughly 11-12 percent of the group populace–of remaining enrolled or dropping out, with over 70% who were sponsored having graduated. Exploratory analysis suggests that those lacking scholarships have roughly equal odds of dropping out or graduating compared to a reduced rate of current enrollment, whereas scholarship-holders historically graduate more often, compared to reduced but approximately equal odds of dropping out or remaining enrolled. Though unrelated to the central topic, such conclusions pose inquiry regarding whether recipients deemed qualified for sponsorship, or financial security better explains such trends.
+
+### International
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$International<-as.factor(a$International)
+
+ggplot(a, aes(International, fill = factor(Target))) +
+  labs(
+    x = "Internationality",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Internationality (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, International) %>%
+  group_by(International) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(International), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Internationality",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Internationality (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+```
+
+Similarly to the population distribution for educational special needs, the population barplot analyzing target outcomes between citizens and international students suggests negligible results, with a minuscule "Yes" population making precise comparison challenging. Unlike the educational special needs variable, none of the outcome proportions between both groups differ from one another by any noteworthy degree, all by less than 5%, from the table. The outcomes of internationality are unlikely to affect those of enrollment status.
+
+### Marital Status
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(Marital.status, fill = factor(Target))) +
+  geom_bar(position = "dodge") +
+  labs(
+    x = "Marital Status",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Marital Status (Population)",
+    fill = "Target"
+  ) +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) + scale_x_discrete(labels = c("Single", "Married", "Widowed", "Divorced"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Marital.status) %>%
+  group_by(Marital.status) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Marital.status), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Marital Status",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Marital Status (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Single", "Married", "Widowed", "Divorced"))
+```
+
+From a population perspective, individuals who remain single encompass a vast majority of the data, and appear to graduate more frequently than other demographics. A percentage barplot confirms this, as the graduate rate for single individuals appears greater than all other percentages across all groups, at about 51.5%. Comparatively, married and divorced demographics share similar distribution, though the proportion of graduates divorced, compared to married at the time of record is nearly 10 percent less, in part due to a greater proportion of enrolled individuals. The societal and/or legal obligations associated with marriage and divorce likely contribute to respective increases and reductions in dropouts and graduations. The widowed category presents us with our first enrolled-majority grouping, though this is due largely to a small categorical population. A likely relationship between marital and enrollment statuses is predicted to exist based on our observations.
+
+### Application Status
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(Application.mode, fill = factor(Target))) +
+  geom_bar(position= "dodge") +
+  labs(
+    x = "Application Mode",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Application Mode (Population)",
+    fill = "Target"
+  ) +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("1st Gen", "Holder","2nd Gen", "3rd Gen", "Over 23", "C/T", "Misc."))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Application.mode) %>%
+  group_by(Application.mode) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Application.mode), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Application Status",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Application Mode (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("1st Gen", "Holder","2nd Gen", "3rd Gen", "Over 23", "C/T", "Misc."))
+```
+
+From the distributions observed on the population barplot, individuals of 1st Phase General Contingent applications are most substantive in terms of graduation rates, followed by Higher Education application holders and our miscellaneous applications. Meanwhile, observations associated with applications for individuals over 23 and 3rd Phase General Contingent applications appear to correspond to considerable dropout rates. From an individual proportional perspective, the established observations hold true. It is understood that individuals deemed reputable enough to receive first considerations, or special consideration, as the case goes for the miscellaneous group, or is accomplished enough to have existing certification, will likely succeed in post-secondary education as the distributions suggest. 2nd considerations, major changes, and transfers produce marginally less successful results, given difficulties learning or otherwise changing campus or curriculum, though these individuals still graduate more often than the dropout rate. Those narrowly considered to attend a university, as per "3rd Gen", and those who attempt to attain a college education after an extended period of absence from learning, however, may possibly find passing courses in a college curriculum prohibitively difficult, possibly explaining the higher dropout rates than graduation rates for these groups. From the table, the highest and lowest graduation rates stem from "1st Gen", at over 60%, and "Over 23", at just under 30%. Meanwhile, the highest and lowest dropout rates stem from "Over 23", at around 55%, and "1st Gen", at just above 20%, suggesting that these factors may prove most substantive in determining certain outcomes from this variable.
+
+### Course
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Course<-as.factor(a$Course)
+ggplot(a, aes(Course, fill = factor(Target))) +
+  labs(
+    x = "Course Number",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Course (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Course) %>%
+  group_by(Course) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Course), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Course Number",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Course (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+```
+
+Although a comprehensive summary of comparative detail to prior summaries would prove impractically intricate for our purposes, we can demonstrate the volatile nature of the courses and, by proxy, the majors they are associated with, to indicate this variable's significance potential in predicting target outcomes. The courses corresponding to numbers where dropout rates encompass a plurality of target outcomes are, from left to right, Biofuel Production Technologies, Informatics Engineering, Equinculture, Basic Education, and evening attendance Management. Courses corresponding to numbers where the graduation rate surpasses 55% include, in the same ordering, evening attendance Social Service, Communicative Design, daytime attendance Social Service, Nursing, and Journalism and Communication, for which an extreme majority of individuals major in Nursing. These courses hold significant proportional variance, as well as population variance, where Biofuel Production Technologies contains only 12 attendees, and a failure rate over 65%, while Nursing consists of 766 attendees, with a graduation rate of over 70%. Hence, great significance may be observed within the various groups regarding a student's academic success.
+
+### Daytime/Evening Attendance
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Daytime.evening.attendance.<-as.factor(a$Daytime.evening.attendance.)
+ggplot(a, aes(Daytime.evening.attendance., fill = factor(Target))) +
+  labs(
+    x = "Attendance",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Attendance Time (Population)",
+    fill = "Target"
+  ) +
+  geom_bar(position = "dodge") +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Night","Day"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Daytime.evening.attendance.) %>%
+  group_by(Daytime.evening.attendance.) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Daytime.evening.attendance.), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Course Number",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Attendance Time (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Night","Day"))
+
+```
+
+Semi-common knowledge regarding waking hours and health states that being awake during daylight hours is better for overall health and well being. Such information is relevant, as it appears to apply to night and day attendance regarding academic success distributions. A majority of recorded individuals who attend the anonymous institution do so during day hours, harboring a graduation rate around 51 percent, compared to a dropout rate of around 31 percent. Comparatively, nighttime class attendance barely encompasses a tenth of all dataset course attendance, as per the percentage subset, where the dropout rate instead surpasses the graduation rate by around a single percentage. Given this inversion of majority/plurality outcomes regarding enrollment status, we should anticipate deterministic significance from this variable. Aside from this, the enrolled statuses for night and day differ by less than 5%, contributing to an emerging concern regarding the efficacy of predictive modeling methods in terms of correctly identifying enrolled observations, based on similar observations from prior exploratory analyses of variables.
+
+### Previous Qualification
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x = Previous.qualification, fill = as.factor(Target))) +
+  geom_bar(position = "dodge", color = "white") +
+  labs(
+    x = "Qualification",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Prior Qualification (Population)",
+    fill = "Target"
+  ) +
+  scale_x_discrete(labels = c("HSG","BS","Degree","Highest","Specialization","HSD","Pre HS")) +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+  
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Previous.qualification) %>%
+  group_by(Previous.qualification) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Previous.qualification), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Qualification",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Prior Qualification (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+   scale_x_discrete(labels = c("HSG","BS","Degree","Highest","Specialization","HSD","Pre HS"))
+```
+
+From the distributions, we observe that a highly disproportionate amount observations have High School Graduate as prior qualifications, with Gen Ed, Specialization, and High School Dropout being the only other groups with all outcomes visible. Categorically, high school graduates have the only graduate majority, specialized educations have a graduate rate plurality, Highest Education and Pre-High School Educations have equivalent dropout and graduate percentages, and Bachelors, Gen Eds, and High School Dropouts have majority university dropout rate. Given the nature of the distribution and of the percentages, further testing should be done to determine if this variable should be used in its current state, if at all.
+
+### Nacionality
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+a$Nacionality<-as.factor(a$Nacionality)
+
+ggplot(a, aes(Nacionality, fill = factor(Target))) +
+  geom_bar(position="dodge")+
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  labs(
+    x = "Nationality",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Nationality (Population)",
+    fill = "Target"
+  ) +
+  scale_x_discrete(labels = c("Por","Ger","Spa","Ita","Dut","Eng","Lit","Ang","CV","Gui","Moz","San","Tur","Bra","Rom","Mol","Mex","Ukr","Rus","Cub","Col"))
+
+NotPort<-a[a$Nacionality!=1,]
+ggplot(NotPort, aes(Nacionality, fill = factor(Target))) +
+  geom_bar(position="dodge")+
+  labs(
+    x = "Nationality",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Nationality (Population)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Ger","Spa","Ita","Dut","Eng","Lit","Ang","CV","Gui","Moz","San","Tur","Bra","Rom","Mol","Mex","Ukr","Rus","Cub","Col"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Nacionality) %>%
+  group_by(Nacionality) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Nacionality), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Nationality",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Nationality (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+   scale_x_discrete(labels = c("Por","Ger","Spa","Ita","Dut","Eng","Lit","Ang","CV","Gui","Moz","San","Tur","Bra","Rom","Mol","Mex","Ukr","Rus","Cub","Col"))
+```
+
+As expected based on the context and data, the vast majority of nationalities are Portuguese in the dataset. Removing Portuguese group to view the other distributions more clearly, we find that the three most common non-Portuguese nationalities stem from countries where Portuguese is the primary language, followed by Spain, which borders Portugal. Given the limited number of nationalities aside from Portuguese, outside of Portuguese speaking countries, where each has at least a graduate rate plurality, this variable may not be particularly useful for predicting enrollment status, though potentially better than the "International" variable.
+
+### Mother's/Father's Qualifications
+
+```{r}
+
+ggplot(a, aes(x = Mother.s.qualification, fill = as.factor(Target))) +
+  geom_bar(position = "dodge", color = "white")+
+  labs(
+    x = "Mother's Qualification",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Mother's Qualification (Population)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("HSG","BS","Degree","Highest","Specialization","HSD","Pre HS"))
+
+ggplot(a, aes(x = Father.s.qualification, fill = as.factor(Target))) +
+  geom_bar(position = "dodge", color = "white")+
+  labs(
+    x = "Father's Qualification",
+    y = "Population",
+    title = "Distribution of Enrollment Status by Father's Qualification (Population)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("HSG","BS","Degree","Highest","Specialization","HSD","Pre HS"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Mother.s.qualification) %>%
+  group_by(Mother.s.qualification) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Mother.s.qualification), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Mother's Qualification",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Mother's Qualification (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+   scale_x_discrete(labels = c("HSG","BS","Degree","Highest","Specialization","HSD","Pre HS"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Father.s.qualification) %>%
+  group_by(Father.s.qualification) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Father.s.qualification), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Father's Qualification",
+    y = "Percentage",
+    title = "Distribution of Enrollment Status by Father's Qualification (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+   scale_x_discrete(labels = c("HSG","BS","Degree","Highest","Specialization","HSD","Pre HS"))
+```
+
+A cursory comparison of Mother's and Father's Qualifications population barplot suggests that the distributions of the two variables are roughly the same across groups. However, closer inspection reveals that the fathers of the observations are more frequently of lower education than the mother, most notable where a greater proportion of women have Gen Ed degrees, and a greater amount of men have only Pre HS education. For Mother's Qualification, we observe that all education levels barring Specialization, which possesses a dropout rate of over 50%, confer at least a plurality graduation rate-where High School Graduate and Dropout each have majorities between 52 and 53 percent-with Bachelor's and Highest Education producing higher enrolled rates than dropout rates, perhaps indicating an uptick in Portuguese individuals attaining post-secondary education for these demographics. For Father's Qualification however, Bachelor's and Highest Education are instead the most divisive, wherein both have graduation and dropout rates within three percentages of one another, and BS inheriting an enrolled rate plurality, indicating a significant uptick in enrollment for this demographic, and High School Graduate and lower education levels posing the highest graduation rates for this variable. Separating parental education levels between man and woman is sound, given that the distributions appear to convey marginally different information between them. Though perhaps not directly influencing academic success, different levels of education for each parent produces different degrees of graduation rate for the individual observed, referring back to potential questions to draw regarding cultural and societal status quo in Portugal, specifically regarding the "Gender" variable analysis. We should consider utilizing both variables as Target predictors.
+
+### Father's/Mother's Occupation
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x = Father.s.occupation, fill = as.factor(Target))) +
+  geom_bar(position = "dodge", color = "white") +
+  scale_x_discrete(labels = c("Student","Rep","Scholar","ETC","AOD","Sec","AFF","AC","UUO","AF","CS","HC")) +
+  labs(title = "Distribution of Father's Occupation (Population)", x = "Father's Occupation", y = "Population") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = Mother.s.occupation, fill = as.factor(Target))) +
+  geom_bar(position = "dodge", color = "white") +
+  scale_x_discrete(labels = c("Student","Rep","Scholar","ETC","AOD","Sec","AFF","AC","UUO","AF","CS","HC")) +
+  labs(title = "Distribution of Mother's Occupation (Population)", x = "Mother's Occupation", y = "Population") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Father.s.occupation) %>%
+  group_by(Father.s.occupation) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Father.s.occupation), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Father's Occupation",
+    y = "Percentage",
+    title = "Distribution of Father's Occupation (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+   scale_x_discrete(labels = c("Student","Rep","Scholar","ETC","AOD","Sec","AFF","AC","UUO","AF","CS","HC"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Mother.s.occupation) %>%
+  group_by(Mother.s.occupation) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+percent
+
+ggplot(percent, aes(x = factor(Mother.s.occupation), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Mother's Occupation",
+    y = "Percentage",
+    title = "Distribution of Mother's Occupation (Percentage)",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+   scale_x_discrete(labels = c("Student","Rep","Scholar","ETC","AOD","Sec","AFF","AC","UUO","AF","CS","HC"))
+```
+
+From the barplots, we observe various interesting distributive behaviors. Among them, we observe that the primary occupations for men are assembly/craftsmanship and unskilled/other/unemployed labor, while it is administrative/office/data work and unskilled/other/unemployed labor for the women. The percentage barplots for both father and mother occupations also bear striking resemblance, where the majority of observations of student parents face dropping out of the institution given, and many of the central occupations in the barplot carry a narrow graduation rate majority. Commerce/Service and Healthcare occupation-possessing parents appear to foster high enrollment and graduation rates as well, though their populations are too small for this to carry any deterministic significance. The greatest success rates across both variables appear to stem from the Engineer/Technician/Construction through Assembly/Craftsmanship occupations, which are each over 50% for mothers and almost all over 50%, barring Administration/Office/Data, for fathers. These variables hold promise regarding contributions to enrollment status predictions.
+
+### Previous Qualifications Grade
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x = as.numeric(Previous.qualification..grade.), fill = as.factor(Target))) +
+  geom_histogram(binwidth = 10, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(90, 200, by = 10)) +
+  labs(x = "Previous Qualification Grade", title = "Previous Qualification (Grade) by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Previous.qualification..grade.)
+
+PrevQualGradestats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Previous.qualification..grade., na.rm=TRUE),
+    med_x = median(Previous.qualification..grade., na.rm=TRUE),
+    min_x = min(Previous.qualification..grade., na.rm=TRUE),
+    max_x = max(Previous.qualification..grade.,na.rm=TRUE),
+    sd_x = sd(Previous.qualification..grade., na.rm=TRUE)
+  )
+
+PrevQualGradestats
+
+ggplot(a, aes(x = Previous.qualification..grade.)) +
+  geom_boxplot()+
+  labs(x="Previous Qualification (Grade)") +
+  facet_wrap(~Target) +
+  coord_flip()
+```
+
+The Previous Qualification grade looks normally distributed for all three of the target variable's outcomes, with no noticeable skew. The average Previous Qualification grade of 134 for the Graduate is slightly higher than the other two factors both 131, but the median of Graduate is the same as Dropout, both 133. The Graduate mean of 134 is higher than the total mean of the variable, 132.6. The sd of 12 makes this not as drastic of a difference, but there still might be some significance. Further evaluation is needed to determine if this would be a good predictor.
+
+### Admission Grade
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x = as.numeric(Admission.grade), fill = as.factor(Target))) +
+  geom_histogram(binwidth = 10, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(90, 200, by = 10)) +
+  labs(x = "Admission Grade", title = "Admission Grade by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Admission.grade)
+
+ggplot(a, aes(x = as.numeric(Admission.grade))) +
+  geom_boxplot()+
+  labs(x="Admission Grade") +
+  facet_wrap(~Target) +
+  coord_flip()
+
+AdmissionGradestats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Admission.grade, na.rm=TRUE),
+    med_x = median(Admission.grade, na.rm=TRUE),
+    min_x = min(Admission.grade, na.rm=TRUE),
+    max_x = max(Admission.grade,na.rm=TRUE),
+    sd_x = sd(Admission.grade, na.rm=TRUE)
+  )
+
+AdmissionGradestats
+```
+
+The Admission grade is very slightly right skewed, but looks roughly normal, with all three factors having a similar shape to them, albeit where Dropout and Enrolled are marginally more skewed than Graduate. The means are 124.96 for Dropout, 125.5 for Enrolled, and 128.8 for Graduate which is about the mean of the total distribution at 127. Higher admission grades have more in the Graduate factor of the Target variable. This might be a useful predictor in our future models, but the SD of 14 produces concerns regarding how significant the difference in the means is. Further analysis should be considered before deciding to utilize this variable.
+
+### Curricular Units (1st Semester)
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..credited.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,20, by = 1)) +
+  labs(x = "Curricular Units", title = "1st Semester Curricular Units Credited by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+summary(a$Curricular.units.1st.sem..credited.)
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..credited.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Credited 1st Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.1st.sem..credited.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.1st.sem..credited., na.rm=TRUE),
+    med_x = median(Curricular.units.1st.sem..credited., na.rm=TRUE),
+    min_x = min(Curricular.units.1st.sem..credited., na.rm=TRUE),
+    max_x = max(Curricular.units.1st.sem..credited.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.1st.sem..credited., na.rm=TRUE)
+  )
+
+Curricular.units.1st.sem..credited.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..enrolled.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,26, by = 1)) +
+  labs(x = "Curricular Units", title = "1st Semester Curricular Units Enrolled by Enrollment Status", fill = "Target", y = "Count")  +
+  scale_fill_manual(values = c("Dropout"="red","Enrolled"="green","Graduate"="blue"))
+
+summary(a$Curricular.units.1st.sem..enrolled.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..enrolled.))) +
+  geom_boxplot()+
+  facet_wrap(~Target) +
+  labs(x = "Curricular Units Enrolled 1st Semester")+
+  coord_flip()
+
+Curricular.units.1st.sem..enrolled.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.1st.sem..enrolled., na.rm=TRUE),
+    med_x = median(Curricular.units.1st.sem..enrolled., na.rm=TRUE),
+    min_x = min(Curricular.units.1st.sem..enrolled., na.rm=TRUE),
+    max_x = max(Curricular.units.1st.sem..enrolled.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.1st.sem..enrolled., na.rm=TRUE)
+  )
+
+Curricular.units.1st.sem..enrolled.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 2)) +
+  labs(x = "Curricular Units", title = "1st Semester Curricular Units Evaluated by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.1st.sem..evaluations.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..evaluations.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Evaluations 1st Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.1st.sem..evaluations.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.1st.sem..evaluations., na.rm=TRUE),
+    med_x = median(Curricular.units.1st.sem..evaluations., na.rm=TRUE),
+    min_x = min(Curricular.units.1st.sem..evaluations., na.rm=TRUE),
+    max_x = max(Curricular.units.1st.sem..evaluations.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.1st.sem..evaluations., na.rm=TRUE)
+  )
+
+Curricular.units.1st.sem..evaluations.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..approved.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "1st Semester Curricular Units Approved by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.1st.sem..approved.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..approved.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Approved 1st Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.1st.sem..approved.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.1st.sem..approved., na.rm=TRUE),
+    med_x = median(Curricular.units.1st.sem..approved., na.rm=TRUE),
+    min_x = min(Curricular.units.1st.sem..approved., na.rm=TRUE),
+    max_x = max(Curricular.units.1st.sem..approved.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.1st.sem..approved., na.rm=TRUE)
+  )
+
+Curricular.units.1st.sem..approved.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..grade.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units (Grade)", title = "1st Semester Curricular Units (Grade) by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.1st.sem..grade.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..grade.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units 1st Semester (Grade)")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+
+Curricular.units.1st.sem..grade.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.1st.sem..grade., na.rm=TRUE),
+    med_x = median(Curricular.units.1st.sem..grade., na.rm=TRUE),
+    min_x = min(Curricular.units.1st.sem..grade., na.rm=TRUE),
+    max_x = max(Curricular.units.1st.sem..grade.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.1st.sem..grade., na.rm=TRUE)
+  )
+
+Curricular.units.1st.sem..grade.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..without.evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "1st Semester Curricular Units Unevaluated by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.1st.sem..without.evaluations.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..without.evaluations.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Unevaluated 1st Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.1st.sem..without.evaluations.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.1st.sem..without.evaluations., na.rm=TRUE),
+    med_x = median(Curricular.units.1st.sem..without.evaluations., na.rm=TRUE),
+    min_x = min(Curricular.units.1st.sem..without.evaluations., na.rm=TRUE),
+    max_x = max(Curricular.units.1st.sem..without.evaluations.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.1st.sem..without.evaluations., na.rm=TRUE)
+  )
+
+Curricular.units.1st.sem..without.evaluations.stats
+```
+
+The curricular units credited in the first semester is highly right skewed. There is a slight difference in the means of the Target variable's outcomes. Dropout has a mean of .6, Enrolled has a mean of .5, and Graduate has a mean of .8. With the SD of Graduate being close to 3. The significance of differences between these three groups may be negligible.
+
+The curricular units enrolled in the first semester have the majority of the observations clustered tightly together between 5 and 8, with two very thin tails trailing off in either direction. The mean for Graduate is higher than Dropout and Enrolled, at approximately 6.7 versus 5.8 and 6 respectively, indicating a relationship between more credits enrolled and students graduating for the 1st semester.
+
+The Curricular units evaluations distribution has a spike containing most of the observations that graduate at 8 curricular units evaluated. Based on the histogram, if students have 8 curricular unit evaluations in their first semester, they are more likely to graduate.
+
+The number of Curricular units approved has three slightly different distributions for each outcome of the target variable. For the Graduate, this is a somewhat normal distribution with mean of 6.2, and the observations concentrated between 5 and 7 curricular units approved. This is much different from the Dropout, with the most at 0, mean of 2.5, and the Enrolled mainly between 3 and 5, mean of 4.3. This looks like it could be a good predictor variable for our model. Note that the mean Curricular Units for graduations here overlaps with the mean for graduations in enrolled Curricular Units.
+
+The first semester grade also has three slightly different distributions for each outcome of the target variable, with enrolled and dropout almost seemingly taking the form of a chi-squared distribution. The Graduate distribution of this variable looks again somewhat normal, with values mainly between 10 and 17, but some also at 0, and mean of 12.6. The Dropout and Enrolled distributions are shifted slightly to the right of Graduate, spanning mainly from 9 to 16 with means of 7 and 11 respectively. This looks like it could be a good predictor variable for our model.
+
+Curricular units first semester without evaluations has the majority of the observations at 0. This is highly right skewed and there is no noticeable difference between the outcomes of our target variable. If any benefit is to be gleaned from this variable, its that fewer curricular units unevaluated correspond to better graduation odds, and that early unevaluated curricular units drastically reduce graduation odds, based on the few available observations.
+
+### Curricular Units (2nd Semester)
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..credited.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "2nd Semester Curricular Units Credited by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.2nd.sem..credited.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..credited.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Credited 2nd Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.2nd.sem..credited.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.2nd.sem..credited., na.rm=TRUE),
+    med_x = median(Curricular.units.2nd.sem..credited., na.rm=TRUE),
+    min_x = min(Curricular.units.2nd.sem..credited., na.rm=TRUE),
+    max_x = max(Curricular.units.2nd.sem..credited.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.2nd.sem..credited., na.rm=TRUE)
+  )
+
+Curricular.units.2nd.sem..credited.stats
+
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..enrolled.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "2nd Semester Enrolled Units Credited by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.2nd.sem..enrolled.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..enrolled.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Enrolled 2nd Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.2nd.sem..enrolled.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.2nd.sem..enrolled., na.rm=TRUE),
+    med_x = median(Curricular.units.2nd.sem..enrolled., na.rm=TRUE),
+    min_x = min(Curricular.units.2nd.sem..enrolled., na.rm=TRUE),
+    max_x = max(Curricular.units.2nd.sem..enrolled.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.2nd.sem..enrolled., na.rm=TRUE)
+  )
+
+Curricular.units.2nd.sem..enrolled.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "2nd Semester Curricular Units Evaluated by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.2nd.sem..evaluations.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..evaluations.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Evaluated 2nd Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.2nd.sem..evaluations.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.2nd.sem..evaluations., na.rm=TRUE),
+    med_x = median(Curricular.units.2nd.sem..evaluations., na.rm=TRUE),
+    min_x = min(Curricular.units.2nd.sem..evaluations., na.rm=TRUE),
+    max_x = max(Curricular.units.2nd.sem..evaluations.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.2nd.sem..evaluations., na.rm=TRUE)
+  )
+
+Curricular.units.2nd.sem..evaluations.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..approved.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "2nd Semester Curricular Units Approved by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.2nd.sem..approved.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..approved.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Approved 2nd Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.2nd.sem..approved.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.2nd.sem..approved., na.rm=TRUE),
+    med_x = median(Curricular.units.2nd.sem..approved., na.rm=TRUE),
+    min_x = min(Curricular.units.2nd.sem..approved., na.rm=TRUE),
+    max_x = max(Curricular.units.2nd.sem..approved.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.2nd.sem..approved., na.rm=TRUE)
+  )
+
+Curricular.units.2nd.sem..approved.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..grade.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "2nd Semester Curricular Units (Grade) by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.2nd.sem..grade.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..grade.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units 2nd Semester (Grade)")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.2nd.sem..grade.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.2nd.sem..grade., na.rm=TRUE),
+    med_x = median(Curricular.units.2nd.sem..grade., na.rm=TRUE),
+    min_x = min(Curricular.units.2nd.sem..grade., na.rm=TRUE),
+    max_x = max(Curricular.units.2nd.sem..grade.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.2nd.sem..grade., na.rm=TRUE)
+  )
+
+Curricular.units.2nd.sem..grade.stats
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..without.evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular Units", title = "2nd Semester Curricular Units Unevaluated by Enrollment Status", fill = "Target", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Curricular.units.2nd.sem..without.evaluations.)
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..without.evaluations.))) +
+  geom_boxplot()+
+  labs(x = "Curricular Units Unevaluated 2nd Semester")+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Curricular.units.2nd.sem..without.evaluations.stats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Curricular.units.2nd.sem..without.evaluations., na.rm=TRUE),
+    med_x = median(Curricular.units.2nd.sem..without.evaluations., na.rm=TRUE),
+    min_x = min(Curricular.units.2nd.sem..without.evaluations., na.rm=TRUE),
+    max_x = max(Curricular.units.2nd.sem..without.evaluations.,na.rm=TRUE),
+    sd_x = sd(Curricular.units.2nd.sem..without.evaluations., na.rm=TRUE)
+  )
+
+Curricular.units.2nd.sem..without.evaluations.stats
+
+```
+
+Curricular units credited in the second semester is distributed very similarly to the first semester with negligible differences, if any.
+
+The second semester number of units enrolled is distributed somewhat differently with no observations between 5 and 6, less between 7 and 8, with a separate looking small peak forming between 10 and 17. 
+
+First semester units evaluations is much more concentrated between the values of 6 and 10, while the second semester's distribution of this variable is consisting of three distinct distributions: Dropout is decreasing as the evaluations increase, Enrolled is more normal looking centered around 9 and slightly right skewed, Graduate is also somewhat normal looking right skewed slightly and peaks between 6 and 10 still. 
+
+The distribution of second semester approved for Dropout is more clearly decreasing as the the number of units approved increases; remaining students have an improved academic foothold by this point in their post-secondary career.
+
+The distribution of Enrolled looks more normal, peaking at 4 and 5. The Distribution of Graduate is less bell shaped and more sporadic, but still in a similar position. The second and first semester curricular unit grades are distributed essentially the same. See above description. Notably, the Chi-squared distribution displayed here is even more prominent here for Enrolled and Dropout than in the 1st semester.
+
+Curricular units without evaluations is also distributed almost exactly the same as the 1st semester curricular units without evaluations distributions. Of note, the average, max curricular units, and SD of the Dropout group did observably increase, where those of other groups did not. Perhaps some students would not immediately drop out after poor 1st semester performance, only dropping out after the 2nd poor performance in a row.
+
+### Application Order
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x= Application.order, fill= as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,9, by = 1)) +
+  labs(x = "Application Order", y = "Count", title = "Enrollment Status Distribution by Application Order", fill="Target") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Application.order)
+
+ggplot(a, aes(x = Application.order)) +
+  geom_boxplot()+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Applicationstats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Application.order, na.rm=TRUE),
+    med_x = median(Application.order, na.rm=TRUE),
+    min_x = min(Application.order, na.rm=TRUE),
+    max_x = max(Application.order,na.rm=TRUE),
+    sd_x = sd(Application.order, na.rm=TRUE)
+  )
+
+Applicationstats
+```
+
+Application order's distribution is right skewed. As application order increases, all three of the response factors decrease. The boxplots are indicating some outliers that we should consider removing. There isn't much of a difference in the averages, although they do slightly increase from 1.59 for Dropout, 1.63 Enrolled, and 1.85 for Graduate. We should consider looking into the significance of this variable further before utilizing it in further analyses.
+
+### Enrollment Age
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x= Age.at.enrollment, fill= as.factor(Target))) +
+  geom_histogram(binwidth= 6, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(17,70, by = 6)) +
+  labs(x = "Enrollment Age", y = "Count", title = "Enrollment Status Distribution by Enrollment Age", fill="Target") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Age.at.enrollment)
+
+ggplot(a, aes(x = Age.at.enrollment)) +
+  geom_boxplot()+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Age.at.enrollmentstats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Age.at.enrollment, na.rm=TRUE),
+    med_x = median(Age.at.enrollment, na.rm=TRUE),
+    min_x = min(Age.at.enrollment, na.rm=TRUE),
+    max_x = max(Age.at.enrollment,na.rm=TRUE),
+    sd_x = sd(Age.at.enrollment, na.rm=TRUE)
+  )
+
+Age.at.enrollmentstats
+
+
+```
+
+The distribution of Age at Enrollment is right skewed and as age increases the number of observations decreases for each of the target variable's outcomes. The mean age for Graduate is 21.78 while the mean age for Dropout is much higher at 26.07. The median Dropout age of 23 is also higher that the median Graduate age, reflecting observations in the "Application Mode" variable. The boxplots show this pattern really well. The Age at Enrollment for Graduate is almost completely below the average age of the Dropout, excluding the outliers.
+
+### Unemployment Rate
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x= Unemployment.rate, color= as.factor(Target))) +
+  geom_density() +
+  scale_x_continuous(breaks = seq(7.5,17, by = 1)) +
+  labs(x = "Unemployment Rate", y = "Count", title = "Enrollment Status Distribution by Unemployment Rate", color="Target") 
+
+ggplot(a, aes(x= Unemployment.rate, fill= as.factor(Target))) +
+  geom_histogram(binwidth= .25,position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(7.5,17, by = 1)) +
+  labs(x = "Unemployment Rate", y = "Count", title = "Enrollment Status Distribution by Unemployment Rate", fill="Target") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Unemployment.rate)
+
+ggplot(a, aes(x = Unemployment.rate)) +
+  geom_boxplot()+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Unemploymentstats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Unemployment.rate, na.rm=TRUE),
+    med_x = median(Unemployment.rate, na.rm=TRUE),
+    min_x = min(Unemployment.rate, na.rm=TRUE),
+    max_x = max(Unemployment.rate,na.rm=TRUE),
+    sd_x = sd(Unemployment.rate, na.rm=TRUE)
+  )
+
+Unemploymentstats
+```
+
+Based on the histogram there is no distinct pattern or difference between the outcomes of the Target variable aside from the slight decrease in all three outcomes as the unemployment rates rise. Unemployment rate seems to have little effect on whether a student graduates, is enrolled, or drops out. The median, min and max are the same for all three potential outcomes, while the average differs slightly only for Enrolled. The Unemployment Rate variable’s distribution is not noticeably skewed, and closer to looking uniform for the Enrolled and Dropout factors than bell. I do not think this would be a good predictor for whether a student will be retained and eventually graduate.
+
+### Inflation Rate
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x= Inflation.rate, fill= as.factor(Target))) +
+  geom_histogram(binwidth= .75,position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(-.8,3.7, by = .75)) +
+  labs(x = "Inflation Rate", y = "Count", title = "Enrollment Status Distribution by Inflation Rate", fill="Target") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$Inflation.rate)
+
+ggplot(a, aes(x = Inflation.rate)) +
+  geom_boxplot()+
+  facet_wrap(~Target) +
+  coord_flip()
+
+Inflationstats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(Inflation.rate, na.rm=TRUE),
+    med_x = median(Inflation.rate, na.rm=TRUE),
+    min_x = min(Inflation.rate, na.rm=TRUE),
+    max_x = max(Inflation.rate,na.rm=TRUE),
+    sd_x = sd(Inflation.rate, na.rm=TRUE)
+  )
+
+Inflationstats
+```
+
+Inflation rate's distribution is not skewed, looks roughly normally distributed with mean of 1.2 and median of 1.4. By grouping by the Target variable's potential outcomes we can see that the median differs for Graduate, from 1.4 for Enrolled and Dropout to only .6. The average is also lower for Graduate than the other two factors. Lower inflation rates have more students graduating. There are less students graduating, enrolled and dropping, when the inflation rates are high. Further analysis will be needed to determine if this variable is going to be significant.
+
+### GDP
+
+```{r}
+knitr::opts_chunk$set(echo = FALSE)
+ggplot(a, aes(x= GDP, fill= as.factor(Target))) +
+  geom_histogram(binwidth= .5,position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(-4,4, by = .5)) +
+  labs(x = "GDP", y = "Count", title = "Enrollment Status Distribution by GDP", fill="Target") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+summary(a$GDP)
+
+ggplot(a, aes(x = GDP)) +
+  geom_boxplot()+
+  facet_wrap(~Target) +
+  coord_flip()
+
+GDPstats <- a |> 
+  group_by(Target) |> 
+  summarize(
+    avg_x = mean(GDP, na.rm=TRUE),
+    med_x = median(GDP, na.rm=TRUE),
+    min_x = min(GDP, na.rm=TRUE),
+    max_x = max(GDP,na.rm=TRUE),
+    sd_x = sd(GDP, na.rm=TRUE)
+  )
+
+GDPstats
+```
+
+The distribution of the GDP variable is sporadic, not skewed but not normal either. There is a spike at a GDP of 2 where the amount of students who graduate is about double that from any other GDP value. The value of 2 corresponds to the nationality of the country in which most of the observations are made, which is Portugal. The median of Graduate is .79, more that double compared to Dropout and Enrolled both at .32. I think this variable will be a significant predictor that could be used in the model instead of Nacionality, with more information regarding economic standing of the country.

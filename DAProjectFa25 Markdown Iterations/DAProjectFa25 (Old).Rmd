@@ -1,0 +1,186 @@
+---
+title: "STAT 53100 Data Analysis Project"
+author: "Ian Rex and Jayme Kersey"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+a <- read.csv("Academic.csv")
+str(a)
+```
+
+```{r}
+library(ggplot2)
+library(mice)
+library(forcats)
+library(dplyr)
+table(a$Marital.status)
+table(a$Mother.s.occupation)
+table(a$Father.s.occupation)
+focount<-unique(a$Father.s.occupation)
+mocount<-unique(a$Mother.s.occupation)
+
+a %>% 
+  group_by(retained) 	%>% 
+  summarize(cnt = n_distinct(Mother.s.qualification))
+table(a$Application.mode)
+table(a$Previous.qualification)
+table(a$Mother.s.qualification)
+table(a$Father.s.qualification)
+table(a$Nacionality)
+table(a$Mother.s.occupation)
+table(a$Father.s.occupation)
+```
+Combine in Marital_status 2 and 5, 4 and 6.
+Combine in Application mode 5, 10, 26, 27, 57
+Consider dropping Previous qualification 6, combine 9,10,11,13,14,15,26,27,29,30,19 combine 20,25,1  combine 40,3, combine 4, 5, 41, 42, 43, 44. Combine 6,18,22,31,33,39.
+Combine factors for Occupation and Qualifications
+
+Check for "blank" or unused Occupations and Qualifications
+Check for outliers in the quantitative variables (Economic ones and grades)
+
+```{r variable_tables, echo=FALSE}
+for (col in names(a)) {
+  if (col != "Target") {
+    print(col)
+    print(summary(a[[col]]))
+    hist(as.numeric(a[[col]]),
+        main = paste("Histogram of", col),
+        xlab = col,
+        ylab = "Frequency",
+        col = "skyblue",
+        border = "white")
+    print(table(a[[col]], a$Target))
+  }
+}
+```
+
+NewPQ <- fct_collapse(as.factor(a$Previous.qualification),
+"1" = c("1","20","25"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","31","33","39","42"),
+"6" = c("9","10","12","13","14","15","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewPQ); a$Previous.qualification <- NewPQ
+
+NewMO <- fct_collapse(as.factor(a$Mother.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","121","123"),
+"4" = c("3","131","171","174","183"),
+"5" = c("4","125","135","141","143","144"),
+"6" = c("5","154"),
+"7" = c("6","161","163"),
+"8" = c("7","8","172","173","175","181","182"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10","101","102","103"),
+"11" = c("112","114","124","134","152","191","194","195"),
+"12" = c("122","132","151","153"))
+fct_count(NewMO); a$Mother.s.occupation <- NewMO
+
+```{r Create}
+a <- read.csv("Academic.csv")
+
+library(tidyverse)
+
+NewMS <- fct_collapse(as.factor(a$Marital.status),
+"2" = c("2","5"),
+"4" = c("4","6"))
+fct_count(NewMS); a$Marital.status<-NewMS
+
+NewAS <- fct_collapse(as.factor(a$Application.mode),
+"1" = c("1"),
+"2" = c("17"),
+"3" = c("18"),
+"4" = c("7","44","53"),
+"5" = c("39"),
+"6" = c("42","43","44","51","57"),
+"7" = c("2","5","10","15","16","26","27"))
+fct_count(NewAS); a$Application.mode<- NewAS
+a$Application.mode<-factor(a$Application.mode, levels = c("1","2","3","4","5","6","7"))
+
+a$Course<-as.factor(a$Course)
+
+a$Daytime.evening.attendance.<-as.factor(a$Daytime.evening.attendance.)
+
+NewPQ <- fct_collapse(as.factor(a$Previous.qualification),
+"1" = c("1"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","43"),
+"5" = c("6","39","42"),
+"6" = c("9","10","12","14","15","19"),
+"7" = c("38"))
+fct_count(NewPQ); a$Previous.qualification <- NewPQ
+
+a$Nacionality<-as.factor(a$Nacionality)
+
+NewMQ <- fct_collapse(as.factor(a$Mother.s.qualification),
+"1" = c("1"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","39","42"),
+"6" = c("9","10","12","14","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewMQ); a$Mother.s.qualification <- NewMQ
+
+NewFQ <- fct_collapse(as.factor(a$Father.s.qualification),
+"1" = c("1","20","25"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","31","33","39","42"),
+"6" = c("9","10","12","13","14","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewFQ); a$Father.s.qualification <- NewFQ
+
+NewMO <- fct_collapse(as.factor(a$Mother.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","123"),
+"4" = c("3","131","171"),
+"5" = c("4","125","141","143","144"),
+"6" = c("5"),
+"7" = c("6"),
+"8" = c("7","8","173","175"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10"),
+"11" = c("134","152","191","194"),
+"12" = c("122","132","151","153"))
+fct_count(NewMO); a$Mother.s.occupation <- NewMO
+
+NewFO <- fct_collapse(as.factor(a$Father.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","121","123"),
+"4" = c("3","131","171","174","183"),
+"5" = c("4","135","141","143","144"),
+"6" = c("5","154"),
+"7" = c("6","161","163"),
+"8" = c("7","8","172","175","181","182"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10","101","102","103"),
+"11" = c("112","114","124","134","152","194","195"),
+"12" = c("122","132","151","153"))
+fct_count(NewFO); a$Father.s.occupation <- NewFO
+
+a$Displaced<-as.factor(a$Displaced)
+
+a$Educational.special.needs<-as.factor(a$Educational.special.needs)
+
+a$Debtor<-as.factor(a$Debtor)
+
+a$Tuition.fees.up.to.date<-as.factor(a$Tuition.fees.up.to.date)
+
+a$Gender<-as.factor(a$Gender)
+
+a$Scholarship.holder<-as.factor(a$Scholarship.holder)
+
+a$International<-as.factor(a$International)
+```
+

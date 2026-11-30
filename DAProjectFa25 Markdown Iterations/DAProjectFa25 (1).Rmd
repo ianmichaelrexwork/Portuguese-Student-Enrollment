@@ -1,0 +1,523 @@
+---
+title: "STAT 53100 Data Analysis Project"
+author: "Ian Rex and Jayme Kersey"
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+a <- read.csv("Academic.csv")
+library(ggplot2)
+library(mice)
+library(forcats)
+library(dplyr)
+library(tidyverse)
+```
+
+
+
+```{r}
+NewAS <- fct_collapse(as.factor(a$Application.mode),
+"1" = c("1"),
+"2" = c("17"),
+"3" = c("18"),
+"4" = c("7","44","53"),
+"5" = c("39"),
+"6" = c("42","43","44","51","57"),
+"7" = c("2","5","10","15","16","26","27"))
+
+fct_count(NewAS); a$Application.mode<- NewAS
+a$Application.mode<-factor(a$Application.mode, levels = c("1","2","3","4","5","6","7"))
+
+NewPQ <- fct_collapse(as.factor(a$Previous.qualification),
+"1" = c("1"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","43"),
+"5" = c("6","39","42"),
+"6" = c("9","10","12","14","15","19"),
+"7" = c("38"))
+fct_count(NewPQ); a$Previous.qualification <- NewPQ
+
+NewMS <- fct_collapse(as.factor(a$Marital.status),
+"2" = c("2","5"),
+"4" = c("4","6"))
+fct_count(NewMS); a$Marital.status<-NewMS
+table(a$Marital.status,a$Target)
+
+NewMQ <- fct_collapse(as.factor(a$Mother.s.qualification),
+"1" = c("1"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","39","42"),
+"6" = c("9","10","12","14","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewMQ); a$Mother.s.qualification <- NewMQ
+
+NewFQ <- fct_collapse(as.factor(a$Father.s.qualification),
+"1" = c("1","20","25"),
+"2" = c("2"),
+"3" = c("3","40"),
+"4" = c("4","5","41","43","44"),
+"5" = c("6","18","22","31","33","39","42"),
+"6" = c("9","10","12","13","14","19","27","29"),
+"7" = c("11","26","30","34","35","36","37","38"))
+fct_count(NewFQ); a$Father.s.qualification <- NewFQ
+
+NewMO <- fct_collapse(as.factor(a$Mother.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","123"),
+"4" = c("3","131","171"),
+"5" = c("4","125","141","143","144"),
+"6" = c("5"),
+"7" = c("6"),
+"8" = c("7","8","173","175"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10"),
+"11" = c("134","152","191","194"),
+"12" = c("122","132","151","153"))
+fct_count(NewMO); a$Mother.s.occupation <- NewMO
+
+NewFO <- fct_collapse(as.factor(a$Father.s.occupation),
+"1" = c("0"),
+"2" = c("1"),
+"3" = c("2","121","123"),
+"4" = c("3","131","171","174","183"),
+"5" = c("4","135","141","143","144"),
+"6" = c("5","154"),
+"7" = c("6","161","163"),
+"8" = c("7","8","172","175","181","182"),
+"9" = c("9","90","99","192","193"),
+"10" = c("10","101","102","103"),
+"11" = c("112","114","124","134","152","194","195"),
+"12" = c("122","132","151","153"))
+fct_count(NewFO); a$Father.s.occupation <- NewFO
+
+```
+
+
+
+```{r}
+a$Displaced<-as.factor(a$Displaced)
+
+ggplot(a, aes(Displaced, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Displaced) %>%
+  group_by(Displaced) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Displaced), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Displaced",
+    y = "Percentage",
+    title = "Distribution of Student Status by Displacement",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+
+a$Educational.special.needs<-as.factor(a$Educational.special.needs)
+
+ggplot(a, aes(Educational.special.needs, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Educational.special.needs) %>%
+  group_by(Educational.special.needs) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Educational.special.needs), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Special Needs",
+    y = "Percentage",
+    title = "Distribution of Student Status by Special Needs",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+
+a$Debtor<-as.factor(a$Debtor)
+
+ggplot(a, aes(Debtor, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Debtor) %>%
+  group_by(Debtor) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Debtor), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Debtor",
+    y = "Percentage",
+    title = "Distribution of Student Status by Debt",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+
+a$Tuition.fees.up.to.date<-as.factor(a$Tuition.fees.up.to.date)
+
+ggplot(a, aes(Tuition.fees.up.to.date, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Tuition.fees.up.to.date) %>%
+  group_by(Tuition.fees.up.to.date) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Tuition.fees.up.to.date), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Up-to-Date Fees",
+    y = "Percentage",
+    title = "Distribution of Student Status by Fee Status",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+
+a$Gender<-as.factor(a$Gender)
+
+ggplot(a, aes(Gender, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("Female","Male"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Gender) %>%
+  group_by(Gender) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Gender), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Gender",
+    y = "Percentage",
+    title = "Distribution of Student Status by Gender",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Female","Male"))
+
+a$Scholarship.holder<-as.factor(a$Scholarship.holder)
+
+ggplot(a, aes(Scholarship.holder, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Scholarship.holder) %>%
+  group_by(Scholarship.holder) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Scholarship.holder), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Scholarship",
+    y = "Percentage",
+    title = "Distribution of Student Status by Scholarship",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+
+a$International<-as.factor(a$International)
+
+ggplot(a, aes(International, fill = factor(Target))) +
+  geom_bar(position = "dodge") + scale_x_discrete(labels = c("No","Yes"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, International) %>%
+  group_by(International) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(International), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Internationality",
+    y = "Percentage",
+    title = "Distribution of Student Status by Internationality",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("No","Yes"))
+
+```
+
+(Insert Analysis Here)
+
+```{r}
+
+ggplot(a, aes(Marital.status, fill = factor(Target))) +
+  geom_bar(position = "dodge") +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) + scale_x_discrete(labels = c("Single", "Married", "Widowed", "Divorced"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Marital.status) %>%
+  group_by(Marital.status) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Marital.status), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Marital Status",
+    y = "Percentage",
+    title = "Distribution of Student Status by Marital Status",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue")) +
+  scale_x_discrete(labels = c("Single", "Married", "Widowed", "Divorced"))
+```
+
+
+
+```{r}
+ggplot(a, aes(Application.mode, fill = factor(Target))) +
+  geom_bar(position= "dodge") +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+percent <- a %>%
+  filter(Target %in% c("Dropout", "Enrolled", "Graduate")) %>%
+  count(Target, Application.mode) %>%
+  group_by(Application.mode) %>%
+  mutate(percent = n / sum(n) * 100) %>%
+  ungroup()
+
+ggplot(percent, aes(x = factor(Application.mode), y = percent, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge", color = "white") +
+  labs(
+    x = "Curricular Units (1st Semester Enrolled)",
+    y = "Percentage",
+    title = "Distribution of Student Status by Marital Status",
+    fill = "Target"
+  ) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+a$Course<-as.factor(a$Course)
+ggplot(a, aes(Course, fill = factor(Target))) +
+  geom_bar(position = "dodge") +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+a$Daytime.evening.attendance.<-as.factor(a$Daytime.evening.attendance.)
+ggplot(a, aes(Daytime.evening.attendance., fill = factor(Target))) +
+  geom_bar(position = "dodge") +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+
+ggplot(a, aes(x = as.numeric(Previous.qualification), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white")+
+  scale_x_continuous(breaks = seq(1,7, by=1)) +
+   scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+```
+
+
+
+```{r}
+
+a$Nacionality<-as.factor(a$Nacionality)
+
+ggplot(a, aes(Nacionality, fill = factor(Target))) +
+  geom_bar()+
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+NotPort<-a[a$Nacionality!=1,]
+ggplot(NotPort, aes(Nacionality, fill = factor(Target))) +
+  geom_bar(position="dodge")+
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+```
+
+
+
+```{r}
+
+ggplot(a, aes(x = as.numeric(Mother.s.qualification), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white")+
+  scale_x_continuous(breaks = seq(1,44, by=1)) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+ggplot(a, aes(x = as.numeric(Father.s.qualification), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white")+
+  scale_x_continuous(breaks = seq(1,44, by=1)) +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+ggplot(a, aes(x = as.numeric(Father.s.occupation), fill = as.factor(Target))) +
+  geom_histogram(binwidth = 1, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(1, 12, by = 1)) +
+  labs(main= "Distribution of Father's Occupation", x = "Father's Occupation", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Mother.s.occupation), fill = as.factor(Target))) +
+  geom_histogram(binwidth = 1, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(1, 12, by = 1)) +
+  labs(main= "Distribution of Mother's Occupation", x = "Mother's Occupation", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+ggplot(a, aes(x = as.numeric(Previous.qualification..grade.), fill = as.factor(Target))) +
+  geom_histogram(binwidth = 10, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(90, 200, by = 10)) +
+  labs(main= "Distribution of Previous Qualification Grade", x = "Previous qualification grade", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+ggplot(a, aes(x = as.numeric(Admission.grade), fill = as.factor(Target))) +
+  geom_histogram(binwidth = 10, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(90, 200, by = 10)) +
+  labs(main= "Distribution of Admission Grade", x = "Admission grade", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..credited.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,20, by = 1)) +
+  labs(x = "Curricular.units.1st.sem..credited", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..enrolled.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,26, by = 1)) +
+  labs(x = "Curricular.units.1st.sem..enrolled", y = "Proportion")  +
+  scale_fill_manual(values = c("Dropout"="red","Enrolled"="green","Graduate"="blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.1st.sem..evaluations.", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..approved.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.1st.sem..approved.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..grade.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.1st.sem..grade.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.1st.sem..without.evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.1st.sem..without.evaluations.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..credited.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.2nd.sem.credited.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..enrolled.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.2nd.sem.enrolled.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.2nd.sem.evaluations.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..approved.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.2nd.sem.approved.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..grade.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.2nd.sem.grade.", y = "Proportion") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x = as.numeric(Curricular.units.2nd.sem..without.evaluations.), fill = as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,45, by = 1)) +
+  labs(x = "Curricular.units.2nd.sem.without.evaluations.", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+```
+
+
+
+```{r}
+ggplot(a, aes(x= Application.order, fill= as.factor(Target))) +
+  geom_histogram(position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(0,9, by = 1)) +
+  labs(x = "Application Order", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x= Age.at.enrollment, fill= as.factor(Target))) +
+  geom_histogram(binwidth= 6, position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(17,70, by = 6)) +
+  labs(x = "Age at Enrollment", y = "Count") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x= Unemployment.rate, fill= as.factor(Target))) +
+  geom_histogram(binwidth= .25,position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(7.5,17, by = 1)) +
+  labs(x = "Unemployment Rate") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x= Inflation.rate, fill= as.factor(Target))) +
+  geom_histogram(binwidth= .75,position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(-.8,3.7, by = .75)) +
+  labs(x = "Inflation Rate") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+ggplot(a, aes(x= GDP, fill= as.factor(Target))) +
+  geom_histogram(binwidth= .5,position = "dodge", color = "white") +
+  scale_x_continuous(breaks = seq(-4,4, by = .5)) +
+  labs(x = "GDP") +
+  scale_fill_manual(values = c("Dropout" = "red", "Enrolled" = "green", "Graduate" = "blue"))
+
+```
+
+
